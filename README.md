@@ -45,8 +45,8 @@ heart rate strap ──ANT+ or BLE───────────────�
 - **Wi-Fi hotspot** (optional): on the road, the Pi makes its own network for your phone
 - Clear status messages when something is wrong, for example "ANT+ stick not found". The
   program reconnects on its own when the stick is plugged back in.
-- Works in portrait and landscape, follows the system's light/dark setting, and keeps the phone
-  screen on (Wake Lock API)
+- Works in portrait and landscape, with big numbers on a tablet, follows the system's light/dark
+  setting, and keeps the phone or tablet screen on (see [The screen turns off](#the-screen-turns-off))
 - **Simulator mode**: try the dashboard on any computer with plain Python and nothing else
   installed
 
@@ -208,6 +208,19 @@ The status line at the top of the dashboard says what's happening:
 
 A red banner means the ride can't be saved, for example because the SD card is full. The
 dashboard keeps working.
+
+### The screen turns off
+
+Browsers only let a page keep the screen on (the Wake Lock API) over https, and the dashboard is
+plain http. So the page instead plays a silent, invisible video, which keeps the screen on in most
+browsers. If your screen still turns off, tell Chrome to trust the Pi's address:
+
+1. In Chrome on the tablet, open `chrome://flags/#unsafely-treat-insecure-origin-as-secure`.
+2. Enter the dashboard's address, for example `http://192.168.1.23:8080`, and set the flag to
+   **Enabled**.
+3. Tap **Relaunch**.
+
+Or make the screen timeout longer in the tablet's display settings.
 
 ## Ride files
 

@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.1.0 (2026-12-06)
+
+### Changed
+- On a tablet, the numbers in the top row (time, power, cadence, heart rate) are much bigger:
+  they grow with the screen's width and height, and still get smaller when they would not fit
+  their tile. Held upright, the top row is two columns wide, so the numbers are about 2.5 times
+  as big as before.
+
+### Fixed
+- The screen no longer turns off during a ride when the dashboard is opened over plain http
+  (the Pi's address), where browsers don't offer the Wake Lock API: the page plays a silent,
+  invisible video instead. The README tells how to turn on the Wake Lock API in Chrome too.
+
 ## 1.0.3 (2026-11-28)
 
 ### Fixed

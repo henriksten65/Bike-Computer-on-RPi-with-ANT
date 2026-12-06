@@ -363,14 +363,16 @@ class BrowserTest(unittest.TestCase):
         # 1234 W and an hour-long interval: the widest numbers there are. The time's size goes
         # with its length, so try each length, at screen widths from a phone to a big monitor.
         times = ((599, "9:59"), (3599, "59:59"), (35999, "9:59:59"), (36000, "10:00:00"))
-        for (elapsed, shown), dial, width in itertools.product(times, ("0", "1"), (390, 640, 800, 1100, 1280, 1320, 1600)):
-            with self.subTest(time=shown, dial=dial, width=width):
+        # Landscape at each width, and tablets held upright (two columns, so much bigger numbers).
+        sizes = [(w, 800) for w in (390, 640, 800, 1100, 1280, 1320, 1600)] + [(800, 1280), (1100, 1600)]
+        for (elapsed, shown), dial, (width, height) in itertools.product(times, ("0", "1"), sizes):
+            with self.subTest(time=shown, dial=dial, width=width, height=height):
                 msg = {"type": "sample", "t": 1, "p": 1234, "l": 999, "r": 999, "c": 105, "h": 172,
                        "lap": 1, "moving": True, "connected": True, "source": {}, "log_error": None,
                        "stats": {"avg_p": 180, "elapsed": elapsed, "ftp": 250, "intense_s": 3599,
                                  "laps": [], "lap": {"n": 1, "elapsed": 1.0}}}
                 body = f"data: {json.dumps(msg)}\n\n"
-                ctx = self.browser.new_context(viewport={"width": width, "height": 800})
+                ctx = self.browser.new_context(viewport={"width": width, "height": height})
                 self.addCleanup(ctx.close)
                 page = ctx.new_page()
                 page.add_init_script(f"localStorage.setItem('bc.balview', '{dial}')")
@@ -389,6 +391,23 @@ class BrowserTest(unittest.TestCase):
                     .map(e => e.id || e.className)""")
                 self.assertEqual(cut, [], "numbers cut off")
                 ctx.close()
+
+    def test_tablet_numbers_are_bigger(self):
+        # On a tablet the top row's numbers use the room: about 2.5 times a phone's when upright.
+        page = self.open("/", {"width": 800, "height": 1280})
+        page.wait_for_function("document.getElementById('status').textContent === 'Receiving'", timeout=10000)
+        size = page.evaluate("parseFloat(getComputedStyle(document.getElementById('cad')).fontSize)")
+        self.assertGreater(size, 100)
+
+    def test_screen_kept_awake_without_wake_lock(self):
+        # On plain http (not localhost) there is no Wake Lock API: a silent video keeps the screen on.
+        page = self.browser.new_context(viewport=PHONE)
+        self.addCleanup(page.close)
+        page = page.new_page()
+        page.add_init_script("Object.defineProperty(Navigator.prototype, 'wakeLock', {get: () => undefined})")
+        page.goto(self.base + "/")
+        page.wait_for_function("(() => { const v = document.querySelector('video'); return v && !v.paused && v.currentTime > 1; })()",
+                               timeout=5000)
 
     def test_wrong_pin_is_not_kept(self):
         self.post("/api/settings", {"pin": "1357"})
