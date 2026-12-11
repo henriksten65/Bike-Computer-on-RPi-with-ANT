@@ -149,7 +149,7 @@
   .tip .row span:first-child { color: var(--text-secondary); }
 
   /* Too narrow for another column in the top row, or two columns as above: the dial keeps a row of its own under it. */
-  @media (max-width: 1100px), (orientation: portrait) {
+  @media (max-width: 1100px), (orientation: portrait), (min-width: 641px) and (pointer: coarse) {
     .tiles.has-bal { grid-template-columns: 1fr 1.4fr 1fr; }
     .tiles.has-bal.has-hr { grid-template-columns: 1fr 1.4fr 1fr 1fr; }
     .tiles .lr { grid-column: 1 / -1; grid-template-columns: auto 1fr auto; grid-template-areas: "l mid r"; align-items: center; gap: 14px; padding: 10px 14px; }
@@ -162,9 +162,16 @@
   }
   /* A tablet held upright: the top row in two columns, so each number has twice the width.
      Without heart rate, power takes a row of its own above time and cadence. */
-  @media (min-width: 641px) and (orientation: portrait) {
+  /* A tablet held sideways (a touch screen, so not a desktop browser) does the same: a 2 x 2 top
+     row instead of four narrow tiles, about twice the size. Its height is then what limits the
+     numbers, so they are sized by the height and the graph gets what is left (at least 220 px). */
+  @media (min-width: 641px) and (orientation: portrait), (min-width: 641px) and (pointer: coarse) {
     .tiles, .tiles.has-hr, .tiles.has-bal, .tiles.has-bal.has-hr { grid-template-columns: 1fr 1fr; }
     .tiles:not(.has-hr) .power { grid-column: 1 / -1; order: -1; }
+  }
+  @media (min-width: 641px) and (orientation: landscape) and (pointer: coarse) {
+    .tiles .big, .tiles .mid { --fs: clamp(56px, 16vh, 320px); }
+    .tiles .intense { --fs: clamp(18px, 7vh, 120px); }
   }
   @media (max-width: 640px) {
     .tiles { grid-template-columns: 1fr 1fr; }

@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.1.1 (2026-12-11)
+
+### Changed
+- On a tablet held sideways, the numbers in the top row (time, power, cadence, heart rate) are
+  about 1.6 times as big: the top row is two tiles wide and two high instead of four narrow
+  tiles, and the numbers are sized to the screen's height, so the dashboard still fits on one
+  screen at 1280×800. Desktop browsers (no touch screen) keep the single row.
+
 ## 1.1.0 (2026-12-06)
 
 ### Changed

@@ -86,9 +86,9 @@ class BrowserTest(unittest.TestCase):
         cls.server.wait(timeout=10)
         cls.tmp.cleanup()
 
-    def open(self, path, viewport=PHONE, scheme="light"):
+    def open(self, path, viewport=PHONE, scheme="light", touch=False):
         """Open a page and collect JavaScript errors and console errors."""
-        ctx = self.browser.new_context(viewport=viewport, color_scheme=scheme)
+        ctx = self.browser.new_context(viewport=viewport, color_scheme=scheme, has_touch=touch)
         page = ctx.new_page()
         errors = []
         page.on("pageerror", lambda e: errors.append(f"page error: {e}"))
@@ -364,15 +364,17 @@ class BrowserTest(unittest.TestCase):
         # with its length, so try each length, at screen widths from a phone to a big monitor.
         times = ((599, "9:59"), (3599, "59:59"), (35999, "9:59:59"), (36000, "10:00:00"))
         # Landscape at each width, and tablets held upright (two columns, so much bigger numbers).
-        sizes = [(w, 800) for w in (390, 640, 800, 1100, 1280, 1320, 1600)] + [(800, 1280), (1100, 1600)]
-        for (elapsed, shown), dial, (width, height) in itertools.product(times, ("0", "1"), sizes):
-            with self.subTest(time=shown, dial=dial, width=width, height=height):
+        # Tablets held sideways (touch: a 2 x 2 top row) too.
+        sizes = ([(w, 800, False) for w in (390, 640, 800, 1100, 1280, 1320, 1600)]
+                 + [(800, 1280, False), (1100, 1600, False), (1024, 768, True), (1280, 800, True), (1920, 1200, True)])
+        for (elapsed, shown), dial, (width, height, touch) in itertools.product(times, ("0", "1"), sizes):
+            with self.subTest(time=shown, dial=dial, width=width, height=height, touch=touch):
                 msg = {"type": "sample", "t": 1, "p": 1234, "l": 999, "r": 999, "c": 105, "h": 172,
                        "lap": 1, "moving": True, "connected": True, "source": {}, "log_error": None,
                        "stats": {"avg_p": 180, "elapsed": elapsed, "ftp": 250, "intense_s": 3599,
                                  "laps": [], "lap": {"n": 1, "elapsed": 1.0}}}
                 body = f"data: {json.dumps(msg)}\n\n"
-                ctx = self.browser.new_context(viewport={"width": width, "height": height})
+                ctx = self.browser.new_context(viewport={"width": width, "height": height}, has_touch=touch)
                 self.addCleanup(ctx.close)
                 page = ctx.new_page()
                 page.add_init_script(f"localStorage.setItem('bc.balview', '{dial}')")
@@ -398,6 +400,19 @@ class BrowserTest(unittest.TestCase):
         page.wait_for_function("document.getElementById('status').textContent === 'Receiving'", timeout=10000)
         size = page.evaluate("parseFloat(getComputedStyle(document.getElementById('cad')).fontSize)")
         self.assertGreater(size, 100)
+
+    def test_landscape_tablet_numbers_are_bigger(self):
+        # A tablet held sideways: the top row is 2 x 2, so the numbers are about 1.6 times a
+        # desktop's at the same size, and the whole dashboard still fits on the screen.
+        sizes = {}
+        for touch in (False, True):
+            page = self.open("/", {"width": 1280, "height": 800}, touch=touch)
+            page.wait_for_function("document.getElementById('status').textContent === 'Receiving'", timeout=10000)
+            sizes[touch] = page.evaluate("parseFloat(getComputedStyle(document.getElementById('cad')).fontSize)")
+            if touch:
+                self.assertLessEqual(page.evaluate("document.documentElement.scrollHeight"), 800, "page scrolls")
+        self.assertGreater(sizes[True], 120)
+        self.assertGreater(sizes[True], 1.4 * sizes[False])
 
     def test_screen_kept_awake_without_wake_lock(self):
         # On plain http (not localhost) there is no Wake Lock API: a silent video keeps the screen on.
