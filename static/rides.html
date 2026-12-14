@@ -41,17 +41,52 @@
   .ftp label { font-size: 14px; color: var(--text-secondary); min-width: 32px; }
   .ftp + .ftp { margin-top: 10px; }
   .zonebar { margin-top: 10px; }
+
+  /* Rides and Options tabs */
+  .tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--border); margin-bottom: 14px; }
+  .tabs button {
+    font: inherit; font-size: 15px; background: none; border: 0; border-bottom: 2px solid transparent;
+    color: var(--text-secondary); padding: 8px 14px; min-height: 40px; cursor: pointer; margin-bottom: -1px;
+  }
+  .tabs button[aria-selected="true"] { color: var(--text-primary); font-weight: 600; border-bottom-color: var(--accent); }
+  .tabs button:hover { color: var(--text-primary); }
+  #options-panel h2:first-child { margin-top: 6px; }
+
+  /* a ride's graph, opened with its Graph button */
+  .btn[aria-expanded="true"] { color: var(--text-primary); background: var(--surface-2); }
+  .ride .chart { margin-top: 12px; }
+  .ride .legend { padding: 0 0 6px; }
+  .ride .plot { position: relative; height: 280px; }
+  .ride .chart .note { margin: 0; }
 </style>
 </head>
 <body>
   <header>
-    <h1>Rides</h1>
+    <h1>Bike computer</h1>
     <a class="btn" href="/">Dashboard</a>
   </header>
 
+  <div class="tabs" role="tablist">
+    <button type="button" role="tab" id="tab-rides" aria-controls="rides-panel" aria-selected="true">Rides</button>
+    <button type="button" role="tab" id="tab-options" aria-controls="options-panel" aria-selected="false">Options</button>
+  </div>
+
+  <section id="rides-panel" role="tabpanel" aria-labelledby="tab-rides">
   <div id="list"><p class="empty">Loading…</p></div>
-  <p class="note">Only the newest rides are kept (10 by default). Download the ones you want to keep.
+  <p class="note"><span id="keepnote">Only the newest rides are kept</span> (change it under Options). Download the ones you want to keep.
     <b>TCX</b> uploads to Strava, Garmin Connect, intervals.icu and most other training sites; <b>CSV</b> opens in a spreadsheet.</p>
+  </section>
+
+  <section id="options-panel" role="tabpanel" aria-labelledby="tab-options" hidden>
+  <h2>Rides</h2>
+  <form class="ftp" id="keepform" novalidate>
+    <label for="keep">Rides to keep</label>
+    <input id="keep" type="number" inputmode="numeric" min="0" max="9999" step="1" placeholder="10">
+    <button class="btn" type="submit">Save</button>
+  </form>
+  <div class="msg" id="keepmsg" role="status"></div>
+  <p class="note">How many of the newest rides are kept on the Pi. When a new ride starts, the oldest
+    rides over this number are deleted. 0 keeps all of them (each hour of riding takes about 200 kB).</p>
 
   <h2>Training</h2>
   <form class="ftp" id="ftpform" novalidate>
@@ -93,6 +128,7 @@
   </div>
   <div class="msg" id="msg" role="status"></div>
   <p class="note" id="version"></p>
+  </section>
 
 <script src="/common.js"></script>
 <script>
@@ -142,7 +178,11 @@
   async function load() {
     try {
       const r = await fetch("/api/rides");
-      const { rides, version, ftp, efficiency, power_buttons, pin_set } = await r.json();
+      const { rides, version, ftp, efficiency, power_buttons, pin_set, keep_rides } = await r.json();
+      $("keepform").hidden = keep_rides == null;      // not saving rides (--no-log)
+      if (document.activeElement !== $("keep")) $("keep").value = keep_rides ?? "";
+      $("keepnote").textContent = keep_rides ? `Only the newest ${keep_rides} rides are kept` : "All rides are kept";
+      rideCount = rides.length;
       $("power-h").hidden = $("power").hidden = power_buttons === false;
       if (version) $("version").textContent = `Bike computer ${version}`;
       if (document.activeElement !== $("ftp")) $("ftp").value = ftp ?? "";
@@ -156,6 +196,7 @@
             <span class="when">${esc(fmtWhen(x.start, x.name))}</span>
             <span class="dl">
               ${x.in_progress ? `<span class="badge">In progress</span>` : ""}
+              ${x.moving_s > 1 ? `<button class="btn graph" type="button" data-name="${esc(x.name)}" aria-expanded="false">Graph</button>` : ""}
               ${x.moving_s > 0 ? `<a class="btn" href="/rides/${encodeURIComponent(x.name.replace(/\.csv$/, ".tcx"))}" download title="For Strava, Garmin Connect, intervals.icu, …">TCX</a>` : ""}
               <a class="btn" href="/rides/${encodeURIComponent(x.name)}" download>CSV</a>
             </span>
@@ -175,7 +216,13 @@
             ${x.laps > 1 ? stat("Laps", x.laps) : ""}
           </div>
           ${zoneBar(x.zones)}
+          <div class="chart" hidden></div>
         </article>`).join("");
+      // Graphs that were open stay open when the list is refreshed.
+      for (const b of document.querySelectorAll(".btn.graph")) {
+        b.onclick = () => toggleGraph(b);
+        if (openGraphs.has(b.dataset.name)) toggleGraph(b, true);
+      }
     } catch (e) {
       $("list").innerHTML = `<p class="empty">Could not load the rides. Is the bike computer running?</p>`;
     }
@@ -241,6 +288,104 @@
     setPin(pin);
   };
   $("pinclear").onclick = () => { if (confirm("Remove the PIN?")) setPin(null); };
+
+  // ---------- Rides and Options tabs (the address remembers which: /rides#options)
+  function showTab(name) {
+    for (const t of ["rides", "options"]) {
+      $("tab-" + t).setAttribute("aria-selected", String(t === name));
+      $(t + "-panel").hidden = t !== name;
+    }
+    if (name === "rides") redrawGraphs();
+  }
+  for (const t of ["rides", "options"]) {
+    $("tab-" + t).onclick = () => { history.replaceState(null, "", t === "rides" ? location.pathname : "#options"); showTab(t); };
+  }
+  showTab(location.hash === "#options" ? "options" : "rides");
+
+  // ---------- rides to keep
+  let rideCount = 0;
+  $("keepform").onsubmit = async ev => {
+    ev.preventDefault();
+    const raw = $("keep").value.trim(), v = Math.round(+raw);
+    if (raw === "" || !(v >= 0 && v <= 9999)) { say("keepmsg", "Rides to keep must be a number from 0 to 9999 (0 = keep all).", true); return; }
+    const gone = v > 0 ? rideCount - v : 0;
+    if (gone > 0 && !confirm(`Keep ${v} rides? The ${gone === 1 ? "oldest ride is" : `${gone} oldest rides are`} deleted when the next ride starts.`)) return;
+    try {
+      await api("/api/settings", { keep_rides: v });
+      say("keepmsg", v ? `Saved: the newest ${v} rides are kept.` : "Saved: all rides are kept.");
+      $("keep").blur(); load();
+    } catch (e) {
+      say("keepmsg", e.message, true);
+    }
+  };
+
+  // ---------- a ride's graph: the same as the dashboard's, for the whole ride
+  const openGraphs = new Set();     // names of rides whose graph is open
+  const graphs = new Map();         // name -> { data, ftp, showL, showR, showH, hoverX }
+  const graphOf = b => b.closest(".ride").querySelector(".chart");
+
+  async function toggleGraph(b, open = b.getAttribute("aria-expanded") !== "true") {
+    const name = b.dataset.name, box = graphOf(b);
+    b.setAttribute("aria-expanded", String(open));
+    box.hidden = !open;
+    if (!open) { openGraphs.delete(name); return; }
+    openGraphs.add(name);
+    let g = graphs.get(name);
+    // The ride being recorded grows: read it again each time.
+    const inProgress = !!b.closest(".ride").querySelector(".badge");
+    if (!g || inProgress) {
+      if (!g) box.innerHTML = `<p class="note">Loading the graph…</p>`;
+      try {
+        const r = await fetch("/api/rides/" + encodeURIComponent(name));
+        if (!r.ok) throw new Error();
+        const { history: h, ftp } = await r.json();
+        const data = h.t.map((t, i) => ({ t, p: h.p[i], l: h.l[i], r: h.r[i], c: h.c[i], h: h.h[i], lap: h.lap[i] }));
+        g = { showL: true, showR: true, showH: true, hoverX: null, ...g, data, ftp };
+        graphs.set(name, g);
+      } catch (e) {
+        box.innerHTML = `<p class="note">Could not load the graph.</p>`;
+        return;
+      }
+    }
+    if (!openGraphs.has(name)) return;           // closed while loading
+    buildGraph(box, g);
+  }
+
+  function buildGraph(box, g) {
+    const hasHr = g.data.some(d => d.h != null);
+    box.innerHTML = `
+      <div class="legend">
+        <span><span class="key" style="background:var(--series-total)"></span>Total</span>
+        <button type="button" data-k="showL" title="Show or hide the left pedal line"><span class="key" style="background:var(--series-left)"></span>Left</button>
+        <button type="button" data-k="showR" title="Show or hide the right pedal line"><span class="key" style="background:var(--series-right)"></span>Right</button>
+        ${hasHr ? `<button type="button" data-k="showH" title="Show or hide the heart rate line (its own scale)"><span class="key" style="background:var(--series-hr)"></span>HR</button>` : ""}
+      </div>
+      <div class="plot"><canvas aria-label="Power over the ride: total, left and right pedal"></canvas><div class="tip"></div></div>`;
+    const cv = box.querySelector("canvas"), tip = box.querySelector(".tip");
+    const draw = () => {
+      const d = g.data, t0 = d.length ? d[0].t : 0;
+      drawPowerChart(cv, tip, d, { t0, span: Math.max(60, d.length ? d[d.length - 1].t - t0 : 0),
+        showL: g.showL, showR: g.showR, showH: g.showH, ftp: g.ftp, hoverX: g.hoverX, empty: "No riding in this ride" });
+    };
+    box.draw = draw;
+    for (const btn of box.querySelectorAll(".legend button")) {
+      btn.setAttribute("aria-pressed", String(g[btn.dataset.k]));
+      btn.onclick = () => { g[btn.dataset.k] = !g[btn.dataset.k]; btn.setAttribute("aria-pressed", String(g[btn.dataset.k])); draw(); };
+    }
+    const setHover = e => { g.hoverX = e.clientX - cv.getBoundingClientRect().left; draw(); };
+    const endHover = () => { g.hoverX = null; draw(); };
+    cv.addEventListener("pointermove", setHover);
+    cv.addEventListener("pointerdown", setHover);
+    cv.addEventListener("pointerleave", endHover);
+    cv.addEventListener("pointerup", e => { if (e.pointerType !== "mouse") endHover(); });
+    cv.addEventListener("pointercancel", endHover);
+    draw();
+  }
+  function redrawGraphs() {
+    for (const box of document.querySelectorAll(".ride .chart:not([hidden])")) box.draw?.();
+  }
+  window.addEventListener("resize", redrawGraphs);
+  matchMedia("(prefers-color-scheme: dark)").addEventListener?.("change", redrawGraphs);
 
   load();
   setInterval(load, 30000);

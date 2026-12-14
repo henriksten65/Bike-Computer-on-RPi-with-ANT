@@ -163,10 +163,63 @@ class BrowserTest(unittest.TestCase):
         tcx = urllib.request.urlopen(self.base + next(h for h in links if h.endswith(".tcx"))).read()
         self.assertIn(b"<TrainingCenterDatabase", tcx)
         self.assertTrue(page.is_hidden("#power"), "power buttons must be hidden with --no-power")
-        self.assertRegex(page.inner_text("#version"), r"Bike computer \d+\.\d+\.\d+")
+        self.assertRegex(page.text_content("#version"), r"Bike computer \d+\.\d+\.\d+")
+
+    def test_ride_graph(self):
+        time.sleep(2)                       # the simulator ride has a file by now
+        page = self.open("/rides")
+        page.wait_for_selector(".btn.graph", timeout=5000)
+        page.click(".btn.graph")
+        page.wait_for_selector(".ride .chart canvas", timeout=5000)
+        page.wait_for_timeout(300)
+        drawn = page.evaluate("""() => {
+            const c = document.querySelector('.ride .chart canvas'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+            let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i]) n++; return n; }""")
+        self.assertGreater(drawn, 1000, "nothing drawn")
+        box = page.locator(".ride .chart canvas").bounding_box()
+        page.mouse.move(box["x"] + box["width"] / 2, box["y"] + 50)
+        self.assertIn("Total", page.inner_text(".ride .chart .tip"))
+        page.click(".ride .chart .legend button")          # hide the left pedal line
+        self.assertEqual(page.get_attribute(".ride .chart .legend button", "aria-pressed"), "false")
+        page.click(".btn.graph")
+        self.assertTrue(page.is_hidden(".ride .chart"))
+
+    def test_rides_and_options_tabs(self):
+        page = self.open("/rides")
+        page.wait_for_selector(".ride", timeout=5000)
+        self.assertTrue(page.is_hidden("#ftp"))
+        page.click("#tab-options")
+        self.assertTrue(page.is_visible("#ftp"))
+        self.assertTrue(page.is_hidden("#list"))
+        self.assertTrue(page.url.endswith("#options"))
+        page.reload()                                       # the address keeps the tab
+        self.assertTrue(page.is_visible("#keep"))
+        page.click("#tab-rides")
+        self.assertTrue(page.is_visible("#list"))
+
+    def test_rides_to_keep_setting(self):
+        page = self.open("/rides#options")
+        page.wait_for_function("document.getElementById('keep').value !== ''", timeout=5000)
+        self.assertEqual(page.input_value("#keep"), "10")
+        asked = []
+        def answer(dialog):
+            asked.append(dialog.message)
+            dialog.accept()
+        page.on("dialog", answer)
+        try:
+            page.fill("#keep", "25")
+            page.click("#keepform button")
+            page.wait_for_function("document.getElementById('keepmsg').textContent.includes('25')", timeout=5000)
+            self.assertEqual(asked, [])                     # nothing to delete: no question
+            self.assertIn("25", page.text_content("#keepnote"))
+            page.fill("#keep", "-1")
+            page.click("#keepform button")
+            page.wait_for_function("document.getElementById('keepmsg').classList.contains('bad')", timeout=3000)
+        finally:
+            self.post("/api/settings", {"keep_rides": 10})
 
     def test_ftp_setting_turns_on_zones(self):
-        page = self.open("/rides")
+        page = self.open("/rides#options")
         page.fill("#ftp", "200")
         page.click("#ftpform button")
         page.wait_for_function("document.getElementById('ftpmsg').textContent.includes('200')", timeout=5000)
@@ -177,7 +230,7 @@ class BrowserTest(unittest.TestCase):
         self.post("/api/settings", {"ftp": None})
 
     def test_efficiency_setting(self):
-        page = self.open("/rides")
+        page = self.open("/rides#options")
         self.assertEqual(page.input_value("#eff"), "24")
         page.fill("#eff", "20")
         page.click("#effform button")
@@ -188,7 +241,7 @@ class BrowserTest(unittest.TestCase):
         self.post("/api/settings", {"efficiency": None})
 
     def test_ftp_rejects_bad_values(self):
-        page = self.open("/rides")
+        page = self.open("/rides#options")
         page.fill("#ftp", "5")
         page.click("#ftpform button")
         page.wait_for_function("document.getElementById('ftpmsg').classList.contains('bad')", timeout=3000)
@@ -196,7 +249,7 @@ class BrowserTest(unittest.TestCase):
     def test_pin_is_asked_for(self):
         self.post("/api/settings", {"pin": "2468"})
         try:
-            page = self.open("/rides")
+            page = self.open("/rides#options")
             answers = []
             def answer(dialog):
                 answers.append(dialog.message)
@@ -364,7 +417,7 @@ class BrowserTest(unittest.TestCase):
         # with its length, so try each length, at screen widths from a phone to a big monitor.
         times = ((599, "9:59"), (3599, "59:59"), (35999, "9:59:59"), (36000, "10:00:00"))
         # Landscape at each width, and tablets held upright (two columns, so much bigger numbers).
-        # Tablets held sideways (touch: a 2 x 2 top row) too.
+        # Tablets held sideways (touch: one row, the dial in it as well) too.
         sizes = ([(w, 800, False) for w in (390, 640, 800, 1100, 1280, 1320, 1600)]
                  + [(800, 1280, False), (1100, 1600, False), (1024, 768, True), (1280, 800, True), (1920, 1200, True)])
         for (elapsed, shown), dial, (width, height, touch) in itertools.product(times, ("0", "1"), sizes):
@@ -385,13 +438,17 @@ class BrowserTest(unittest.TestCase):
                     lambda body, route: route.fulfill(body=body, content_type="text/event-stream"), body))
                 page.goto(self.base + "/")
                 page.wait_for_function(f"document.getElementById('time').textContent === '{shown}'", timeout=5000)
-                self.assertEqual(page.inner_text("#power").replace("\n", ""), "1234W")
+                self.assertEqual(page.text_content("#power"), "1234W")
                 cut = page.evaluate("""() => [...document.querySelectorAll('#tiles .value, #tiles .intense')]
                     .filter(e => e.offsetParent)
                     .filter(e => e.scrollWidth > e.clientWidth + 0.5 || e.getBoundingClientRect().left < e.closest('.tile').getBoundingClientRect().left ||
                                  e.getBoundingClientRect().right > e.closest('.tile').getBoundingClientRect().right)
                     .map(e => e.id || e.className)""")
                 self.assertEqual(cut, [], "numbers cut off")
+                if dial == "1" and width > 640:
+                    gap = page.evaluate("""() => document.getElementById('right').getBoundingClientRect().left -
+                                                 document.getElementById('left').getBoundingClientRect().right""")
+                    self.assertGreater(gap, 4, "left and right watts run together")
                 ctx.close()
 
     def test_tablet_numbers_are_bigger(self):
@@ -401,18 +458,55 @@ class BrowserTest(unittest.TestCase):
         size = page.evaluate("parseFloat(getComputedStyle(document.getElementById('cad')).fontSize)")
         self.assertGreater(size, 100)
 
-    def test_landscape_tablet_numbers_are_bigger(self):
-        # A tablet held sideways: the top row is 2 x 2, so the numbers are about 1.6 times a
-        # desktop's at the same size, and the whole dashboard still fits on the screen.
+    def test_landscape_tablet_keeps_one_row(self):
+        # A tablet held sideways (a Galaxy Tab S is 1280 x 800): time, power, cadence, heart rate and the dial share one row,
+        # even where a desktop browser this narrow would give the dial a row of its own.
+        for width, height in ((1024, 768), (1280, 800)):
+            with self.subTest(width=width):
+                ctx = self.browser.new_context(viewport={"width": width, "height": height}, has_touch=True)
+                self.addCleanup(ctx.close)
+                page = ctx.new_page()
+                page.add_init_script("localStorage.setItem('bc.balview', '1')")
+                page.goto(self.base + "/")
+                page.wait_for_function("document.getElementById('tiles').matches('.has-hr.has-bal')", timeout=10000)
+                tops = page.evaluate("""() => [...document.querySelectorAll('#tiles > .tile')]
+                    .filter(e => e.offsetParent).map(e => Math.round(e.getBoundingClientRect().top))""")
+                self.assertEqual(len(tops), 5)
+                self.assertEqual(len(set(tops)), 1, f"tiles on more than one row: {tops}")
+                gap = page.evaluate("""() => { const [l, r] = document.querySelectorAll('#lr > .side');
+                    return r.querySelector('.value').getBoundingClientRect().left - l.querySelector('.value').getBoundingClientRect().right; }""")
+                self.assertGreater(gap, 4, "left and right watts run together")
+                if width == 1280:
+                    # The units sit beside the names, so the numbers fill their tiles' width.
+                    self.assertTrue(page.is_visible(".tile.power .label .unit"))
+                    self.assertFalse(page.is_visible("#cad small"))
+                    size = page.evaluate("parseFloat(getComputedStyle(document.getElementById('cad')).fontSize)")
+                    self.assertGreater(size, 60)          # three quarters of what fits: about 67 px
+                self.assertLessEqual(page.evaluate("document.documentElement.scrollHeight"), height, "page scrolls")
+                ctx.close()
+
+    def test_numbers_fit_without_container_units(self):
+        # Older tablet browsers have no container units: the script sizes the numbers instead,
+        # to about what the CSS gives where they work.
         sizes = {}
-        for touch in (False, True):
-            page = self.open("/", {"width": 1280, "height": 800}, touch=touch)
+        for cq in (True, False):
+            ctx = self.browser.new_context(viewport={"width": 1280, "height": 800}, has_touch=True)
+            self.addCleanup(ctx.close)
+            page = ctx.new_page()
+            if not cq:
+                # As there: no container units, so no CSS rule that uses them either.
+                page.add_init_script("""{ const s = CSS.supports.bind(CSS);
+                    CSS.supports = (...a) => String(a.join(':')).includes('cqi') ? false : s(...a);
+                    document.addEventListener('DOMContentLoaded', () => { for (const sh of document.styleSheets) {
+                        try { const r = sh.cssRules; for (let i = r.length - 1; i >= 0; i--)
+                            if (r[i] instanceof CSSSupportsRule && r[i].conditionText.includes('cqi')) sh.deleteRule(i); } catch (e) {} } }); }""")
+            page.goto(self.base + "/")
             page.wait_for_function("document.getElementById('status').textContent === 'Receiving'", timeout=10000)
-            sizes[touch] = page.evaluate("parseFloat(getComputedStyle(document.getElementById('cad')).fontSize)")
-            if touch:
-                self.assertLessEqual(page.evaluate("document.documentElement.scrollHeight"), 800, "page scrolls")
-        self.assertGreater(sizes[True], 120)
-        self.assertGreater(sizes[True], 1.4 * sizes[False])
+            sizes[cq] = page.evaluate("['time', 'power', 'cad'].map(i => parseFloat(getComputedStyle(document.getElementById(i)).fontSize))")
+            if not cq:
+                self.assertTrue(page.evaluate("document.getElementById('cad').style.fontSize !== ''"))
+        for a, b in zip(sizes[True], sizes[False]):
+            self.assertAlmostEqual(a, b, delta=0.03 * a)
 
     def test_screen_kept_awake_without_wake_lock(self):
         # On plain http (not localhost) there is no Wake Lock API: a silent video keeps the screen on.
@@ -427,7 +521,7 @@ class BrowserTest(unittest.TestCase):
     def test_wrong_pin_is_not_kept(self):
         self.post("/api/settings", {"pin": "1357"})
         try:
-            page = self.open("/rides")
+            page = self.open("/rides#options")
             answers = iter(["0000", "0000", "0000",          # first try: 3 wrong PINs
                             "0000", "1357"])                 # second try: wrong, then right
             # 3 + 1 = 4 wrong guesses in all: just under the 5-guess lockout.

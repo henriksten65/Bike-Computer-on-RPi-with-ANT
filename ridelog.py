@@ -185,6 +185,26 @@ def summarize(path, ftp=None):
     }
 
 
+def samples(path):
+    """A saved ride's seconds for its graph, one list per value (like the dashboard's
+    history): t = moving time, p, l, r = power, c = cadence, h = heart rate, lap.
+    Also the FTP it was ridden with, for the zone bands."""
+    cols: dict[str, list] = {k: [] for k in ("t", "p", "l", "r", "c", "h", "lap")}
+    ftp = None
+    with open(path, newline="") as f:
+        for row in csv.DictReader(f):
+            p = _num(row.get("power_w"))
+            t = _num(row.get("elapsed_s"))
+            if p is None or t is None:
+                continue
+            vals = (t, p, _num(row.get("left_w")), _num(row.get("right_w")), _num(row.get("cadence_rpm")),
+                    _num(row.get("heart_rate_bpm")), _num(row.get("lap")))
+            for k, v in zip(cols, vals):
+                cols[k].append(v if v is None or k == "t" else round(v))
+            ftp = round(_num(row.get("ftp_w")) or 0) or ftp
+    return {"history": cols, "ftp": ftp}
+
+
 _cache: dict[str, tuple] = {}   # path -> ((mtime, size, fallback ftp), summary)
 
 

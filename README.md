@@ -30,7 +30,7 @@ heart rate strap ──ANT+ or BLE───────────────�
   goes away when you ease off
 - **Ride stats**: average, normalized (NP) and max power, average L/R balance, average cadence,
   average and max heart rate, work (kJ) and an estimate of the food energy burned (kcal,
-  assuming 24% efficiency unless you set your own on the Rides page). Average cadence leaves
+  assuming 24% efficiency unless you set your own under Options on the Rides page). Average cadence leaves
   out coasting.
 - **Training numbers** once you enter your FTP: the current **power zone** (Z1–Z7) on the power
   tile, zone bands on the graph, **time in each zone**, and **IF** and **TSS** for the ride and
@@ -121,7 +121,7 @@ To run it by hand instead (stop the service first with `sudo systemctl stop bike
 
 ### FTP, zones, IF and TSS
 
-Open **Rides** and enter your **FTP** (functional threshold power: the power you can hold for
+Open **Rides**, then **Options**, and enter your **FTP** (functional threshold power: the power you can hold for
 about an hour) under **Training**. The FTP is saved on the Pi, in `settings.json`, so it applies
 on every phone or laptop. Then the dashboard shows:
 
@@ -141,7 +141,7 @@ saved before 0.7 don't have it, so they use the FTP set now, marked "FTP (now)".
 The kcal number is food energy burned, estimated from the work at the pedals:
 kcal = kJ ÷ (4.184 × efficiency). The body turns only about a quarter of the energy it burns
 into work, so the default of 24 % makes kcal come out close to kJ. If you know your own
-efficiency (most riders are between 20 and 25 %), enter it under **Training** on the **Rides**
+efficiency (most riders are between 20 and 25 %), enter it under **Training** on the **Options** tab of the **Rides**
 page (15 to 30 %). It is saved in `settings.json` and applies to all rides, old ones too.
 
 ### Laps
@@ -171,7 +171,7 @@ Setting your FTP makes this match your own fitness; see above.
 ### PIN
 
 Anyone on the same Wi-Fi can open the dashboard. To stop them powering off the Pi or changing
-your FTP, set a **PIN** (4 to 8 digits) on the **Rides** page. The page then asks for it before
+your FTP, set a **PIN** (4 to 8 digits) under **Options** on the **Rides** page. The page then asks for it before
 those actions, and remembers it until you close the tab. **Lap** and **Reset** never need it, so
 they stay quick while riding. After 5 wrong PINs, the Pi refuses PINs for a minute, then 2, 4,
 8 minutes and so on (up to an hour) if the wrong guesses go on. The right PIN starts over at a
@@ -232,7 +232,13 @@ Each ride is saved as `rides/ride-YYYYMMDD-HHMMSS.csv`, one row per second of mo
 
 Empty values mean the meter didn't send them (no balance, no strap). A new file starts on
 **Reset** and whenever the program starts. Only the newest 10 are kept, so download the ones
-you want to keep from the **Rides** page.
+you want to keep from the **Rides** page. To keep more (or all), set **Rides to keep** under
+**Options** on the **Rides** page; the oldest rides over that number are deleted when the next
+ride starts.
+
+On the **Rides** page, **Graph** next to a ride shows the same graph as the dashboard for the
+whole ride: total, left and right power and heart rate, with the values at any point when you
+touch or point at it.
 
 ### Uploading to Strava and other sites
 
@@ -277,9 +283,9 @@ Pass these to `bikecomputer.py`. For the service, add them to the `ExecStart` li
 | `--unknown-balance-side left\|right` | Change this if **left and right look reversed** (see below) |
 | `--port 8080` | Web server port |
 | `--log-dir DIR` | Where to save ride CSV files (default: `rides/`) |
-| `--keep-rides N` | Keep only the newest N ride CSV files and delete older ones (default 10, 0 = keep all) |
+| `--keep-rides N` | Keep only the newest N ride CSV files and delete older ones (default 10, 0 = keep all). **Rides to keep** on the Rides page wins over this |
 | `--no-log` | Don't save CSV files |
-| `--settings FILE` | Where to keep settings changed on the page, FTP, efficiency and PIN (default: `settings.json`) |
+| `--settings FILE` | Where to keep settings changed on the page, FTP, efficiency, rides to keep and PIN (default: `settings.json`) |
 | `--no-power` | Hide the power off and restart buttons (for running on a computer) |
 | `--allow-host NAME` | Another name the Pi is reached by, such as `pi.example.net` (see below; can be repeated) |
 | `--version` | Show the version |
@@ -298,7 +304,8 @@ Check it once: push mostly with one leg. If the wrong side goes up, add
 
 The dashboard works at any address. Buttons that change something (Lap, Reset, settings,
 power off) only work when the address is an IP address, `localhost`, the Pi's name, or a local
-network name ending in `.local`, `.lan`, `.home`, `.internal`, `.home.arpa` or `.localdomain`.
+network name: one without a dot (such as the name your router gives the Pi), or one ending in
+`.local`, `.lan`, `.home`, `.internal`, `.home.arpa` or `.localdomain`.
 That stops a web site from reaching the Pi through your browser ("DNS rebinding"). If you use
 another name for the Pi, add it with `--allow-host`.
 
@@ -326,7 +333,7 @@ On older Raspberry Pi OS versions the command is `chromium-browser`.
 | `bikecomputer.py` | Main program: web server, live updates, power off |
 | `sources.py` | Data sources: ANT+ (power and heart rate), Bluetooth (power and heart rate) and the simulator |
 | `ride.py` | Ride state: 1-second samples, moving time, laps, stats, NP, zones, IF and TSS |
-| `ridelog.py` | Ride CSV files: writing, keeping the newest 10, reading them back for the ride list, and TCX export |
+| `ridelog.py` | Ride CSV files: writing, keeping the newest 10 (or as set), reading them back for the ride list and graphs, and TCX export |
 | `static/index.html` | The dashboard |
 | `static/rides.html` | The ride list, with downloads and the power off button |
 | `static/common.css`, `static/common.js` | Colours, styles and helpers both pages share |

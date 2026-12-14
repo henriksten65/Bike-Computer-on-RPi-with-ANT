@@ -2,6 +2,7 @@
 
 import http.client
 import json
+import logging
 import os
 import socket
 import subprocess
@@ -118,6 +119,28 @@ class ServerTest(ServerBase):
         for path in ("/rides/ride-20991231-235959.tcx", "/rides/secret.tcx", "/rides/../ride.tcx"):
             self.assertEqual(self.request("GET", path)[0].status, 404, path)
 
+    def test_ride_samples(self):
+        r, body = self.request("GET", "/api/rides/ride-20261123-100000.csv")
+        self.assertEqual(r.status, 200)
+        data = json.loads(body)
+        self.assertEqual(data["history"]["t"], [1.0])
+        self.assertEqual((data["history"]["p"], data["history"]["l"], data["history"]["h"]), ([210], [100], [130]))
+        self.assertIsNone(data["ftp"])
+        for path in ("/api/rides/ride-20991231-235959.csv", "/api/rides/secret.txt", "/api/rides/../ride.py"):
+            self.assertEqual(self.request("GET", path)[0].status, 404, path)
+
+    def test_screen_report(self):
+        logging.disable(logging.NOTSET)                     # the tests turn logging off
+        try:
+            with self.assertLogs("bikecomputer", "INFO") as logs:
+                r, _ = self.request("GET", "/api/screen?w=1280&h=800&dpr=2&pointer=touch&layout=sideways-touch&cq=yes",
+                                    headers={"User-Agent": "TestTablet/1"})
+        finally:
+            logging.disable(logging.CRITICAL)
+        self.assertEqual(r.status, 204)
+        self.assertIn("1280x800 CSS px at 2 x, touch", logs.output[0])
+        self.assertIn("TestTablet/1", logs.output[0])
+
     def test_download_only_ride_files(self):
         for path in ("/rides/secret.txt", "/rides/../bikecomputer.py", "/rides/%2e%2e/ride.py",
                      "/rides/ride-20991231-235959.csv"):
@@ -208,6 +231,23 @@ class TrainingEndpointsTest(ServerBase):
             self.assertEqual(self.ride.efficiency, bikecomputer.EFF_DEFAULT)
         finally:
             self.ride.efficiency = bikecomputer.EFF_DEFAULT
+
+    def test_rides_to_keep(self):
+        logger = self.ride.logger
+        try:
+            self.assertEqual(json.loads(self.request("GET", "/api/rides")[1])["keep_rides"], 10)
+            self.assertEqual(self.post("/api/settings", {"keep_rides": 3})[0].status, 200)
+            self.assertEqual(logger.keep, 3)
+            with open(self.settings) as f:
+                self.assertEqual(json.load(f)["keep_rides"], 3)
+            self.assertEqual(json.loads(self.request("GET", "/api/rides")[1])["keep_rides"], 3)
+            self.assertEqual(self.post("/api/settings", {"keep_rides": 0})[0].status, 200)     # keep all
+            self.assertEqual(logger.keep, 0)
+            for bad in (-1, 10000, "5", 2.5, True, None):
+                self.assertEqual(self.post("/api/settings", {"keep_rides": bad})[0].status, 400, bad)
+            self.assertEqual(logger.keep, 0)
+        finally:
+            logger.keep = 10
 
     def test_settings_file_round_trip(self):
         path = os.path.join(self.dir, "s2.json")
@@ -319,7 +359,7 @@ class HostCheckTest(unittest.TestCase):
     def test_allowed_hosts(self):
         own = socket.gethostname()
         for h in ("192.168.1.20:8080", "10.42.0.1:8080", "[fe80::1]:8080", "localhost:8080",
-                  f"{own}:8080", f"{own}.local:8080", "pi.lan", "pi.home.arpa:8080"):
+                  f"{own}:8080", f"{own}.local:8080", "pi.lan", "pi.home.arpa:8080", "bikerw:8080", "raspberrypi"):
             self.assertTrue(bikecomputer.host_allowed(h), h)
 
     def test_refused_hosts(self):

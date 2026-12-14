@@ -68,3 +68,22 @@ body {
 .zonebar .bar div { min-width: 2px; }
 .zonebar .keys { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 6px; }
 .zonebar .keys span::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 2px; background: var(--zc); margin-right: 5px; }
+
+/* the power graph (drawPowerChart() in common.js) and its legend */
+.key { display: inline-block; width: 12px; height: 12px; border-radius: 3px; vertical-align: -1px; margin-right: 6px; }
+.legend { display: flex; gap: 16px; font-size: 13px; color: var(--text-secondary); padding: 0 8px 6px; flex-wrap: wrap; }
+.legend .key { width: 14px; height: 3px; border-radius: 2px; vertical-align: 3px; }
+.legend .grow { flex: 1; }
+.legend > button { font: inherit; color: inherit; background: none; border: 1px solid var(--border); border-radius: 999px; padding: 2px 10px; cursor: pointer; }
+.legend > button[aria-pressed="false"] { opacity: .45; text-decoration: line-through; }
+.legend > button[aria-pressed="false"] .key { background: var(--text-muted) !important; }
+.legend > span { padding: 3px 0; }
+canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; }
+.tip {
+  position: absolute; pointer-events: none; display: none; z-index: 2;
+  background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px;
+  padding: 8px 10px; font-size: 13px; color: var(--text-primary); white-space: nowrap;
+  box-shadow: 0 4px 14px rgba(0,0,0,.25);
+}
+.tip .row { display: flex; justify-content: space-between; gap: 14px; }
+.tip .row span:first-child { color: var(--text-secondary); }

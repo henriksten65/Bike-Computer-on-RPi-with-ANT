@@ -9,6 +9,7 @@ Then open http://<pi-address>:8080 on a phone/tablet/laptop on the same network.
 """
 
 import argparse
+import csv
 import hashlib
 import hmac
 import json
@@ -25,14 +26,14 @@ import sys
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from urllib.parse import urlsplit
+from urllib.parse import parse_qs, urlsplit
 
 from ride import Ride, clock
 from ridelog import CsvLogger
 import ridelog
 import sources
 
-__version__ = "1.1.1"
+__version__ = "1.2.0"
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 log = logging.getLogger("bikecomputer")
@@ -93,6 +94,7 @@ def power_action(action, ride):
 FTP_MIN, FTP_MAX = 50, 600
 # Efficiency (food energy -> work at the pedals) used for the kcal estimate, %.
 EFF_MIN, EFF_MAX, EFF_DEFAULT = 15, 30, 24
+KEEP_MAX = 9999           # rides to keep, set on the Rides page (0 = keep all)
 
 
 def int_in(v, lo, hi):
@@ -216,9 +218,11 @@ def host_allowed(host_header, extra=()):
         return True
     except ValueError:
         pass
-    # Names ending in .local, .lan, .home, ... can't be registered in public DNS,
-    # so a web site can't point one of them at the Pi.
+    # Names ending in .local, .lan, .home, ... can't be registered in public DNS, and neither
+    # can names without a dot (such as the Pi's name on the router), so a web site can't
+    # point one of them at the Pi.
     return (host in ("localhost", socket.gethostname().lower()) or host.endswith(LOCAL_SUFFIXES)
+            or bool(host and "." not in host)
             or host in {h.lower() for h in extra})
 
 
@@ -273,6 +277,7 @@ def make_handler(ride, hub, log_dir, settings_path=None, power_buttons=True, all
                 self._send(200, json.dumps({"rides": rides, "version": __version__,
                                             "ftp": ride.ftp, "efficiency": ride.efficiency,
                                             "power_buttons": power_buttons,
+                                            "keep_rides": ride.logger.keep if ride.logger else None,
                                             "pin_set": pins.is_set()}).encode(),
                            "application/json")
             elif path.startswith("/rides/") and ridelog.NAME_RE.match(name := path[len("/rides/"):]):
@@ -294,6 +299,24 @@ def make_handler(ride, hub, log_dir, settings_path=None, power_buttons=True, all
                     self._send(409, f"Can't export this ride: {e}".encode(), "text/plain; charset=utf-8")
                     return
                 self._send(200, body, "application/vnd.garmin.tcx+xml", download=name)
+            elif path.startswith("/api/rides/") and ridelog.NAME_RE.match(name := path[len("/api/rides/"):]):
+                try:
+                    data = ridelog.samples(os.path.join(log_dir, name))
+                except FileNotFoundError:
+                    self._send(404, b"not found", "text/plain")
+                    return
+                except (OSError, csv.Error, UnicodeDecodeError) as e:
+                    self._error(500, f"Could not read the ride: {e}")
+                    return
+                self._send(200, json.dumps(data, separators=(",", ":")).encode(), "application/json")
+            elif path == "/api/screen":
+                # The dashboard says what screen it was opened on: a help when the layout looks wrong.
+                q = parse_qs(urlsplit(self.path).query)
+                arg = lambda k: q.get(k, [""])[0][:40]
+                log.info("Dashboard opened at %r: %sx%s CSS px at %s x, %s, layout %s, container units %s; %s",
+                         (self.headers.get("Host") or "")[:60], arg("w"), arg("h"), arg("dpr"), arg("pointer"),
+                         arg("layout"), arg("cq"), (self.headers.get("User-Agent") or "")[:160])
+                self._send(204, b"", "text/plain")
             elif path == "/api/history":
                 snap = ride.snapshot()
                 snap["history"] = history_columns(snap["history"])
@@ -389,6 +412,12 @@ def make_handler(ride, hub, log_dir, settings_path=None, power_buttons=True, all
                         self._error(400, f"Efficiency must be {EFF_MIN} to {EFF_MAX} %")
                         return
                     changes["efficiency"] = eff
+                if "keep_rides" in body:
+                    keep = body["keep_rides"]
+                    if not int_in(keep, 0, KEEP_MAX):
+                        self._error(400, f"Rides to keep must be 0 to {KEEP_MAX} (0 = keep all)")
+                        return
+                    changes["keep_rides"] = keep
                 if "pin" in body:
                     pin = body["pin"]
                     if pin is not None and not (isinstance(pin, str) and PinGuard.PIN_RE.match(pin)):
@@ -413,6 +442,10 @@ def make_handler(ride, hub, log_dir, settings_path=None, power_buttons=True, all
                 if "efficiency" in changes:
                     ride.efficiency = changes["efficiency"] or EFF_DEFAULT
                     log.info("Efficiency set to %d %%", ride.efficiency)
+                if "keep_rides" in changes and ride.logger:
+                    # Older rides are deleted when the next ride starts, not now.
+                    ride.logger.keep = changes["keep_rides"]
+                    log.info("Rides to keep set to %s", changes["keep_rides"] or "all")
                 if "pin" in changes:
                     log.info("PIN %s", "set" if changes["pin"] else "removed")
             elif path == "/api/power":
@@ -507,8 +540,11 @@ def main():
     efficiency = settings.get("efficiency")
     if not int_in(efficiency, EFF_MIN, EFF_MAX):
         efficiency = EFF_DEFAULT
+    keep = settings.get("keep_rides")          # set on the Rides page: wins over --keep-rides
+    if not int_in(keep, 0, KEEP_MAX):
+        keep = args.keep_rides
     ride = Ride(unknown_balance_side=side, ftp=ftp, efficiency=efficiency,
-                logger=None if args.no_log else CsvLogger(args.log_dir, keep=args.keep_rides))
+                logger=None if args.no_log else CsvLogger(args.log_dir, keep=keep))
     hub = Hub()
 
     hr = "off" if args.no_heart_rate else args.heart_rate

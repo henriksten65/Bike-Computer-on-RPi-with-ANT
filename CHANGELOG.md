@@ -1,5 +1,31 @@
 # Changelog
 
+## 1.2.0 (2026-12-14)
+
+### Added
+- The Rides page has two tabs: **Rides** and **Options** (FTP, efficiency, PIN, rides to keep and
+  the Pi's power buttons).
+- **Graph** next to each ride shows the dashboard's graph for the whole ride: total, left and right
+  power and heart rate, with the values at any point when you touch or point at it.
+- **Rides to keep** under Options: how many of the newest rides stay on the Pi (0 keeps all). It
+  is saved on the Pi and wins over `--keep-rides`; older rides are deleted when the next ride starts.
+- The Pi's log says what screen the dashboard was opened on (size, pixel ratio, touch, browser),
+  to help when the layout looks wrong on a device.
+
+### Changed
+- The units of power, cadence and heart rate are beside their names, so the numbers have the
+  whole width of their tiles and are bigger on every screen.
+- On a tablet held sideways, time, power, cadence, heart rate and the dial are on one row again
+  (as in 1.1.0), with each tile as wide as its number needs, and the numbers at three quarters of
+  what fits, which leaves the graph more room. This undoes the 2 x 2 top row of 1.1.1.
+- On a computer, the dial in the top row is bigger.
+
+### Fixed
+- In browsers without container units (older tablets, such as a Galaxy Tab S with Chrome 89),
+  the top row's numbers are sized by the page's script instead of falling back to a small size.
+- Lap, Reset and settings work when the Pi is opened by a name without a dot, such as the name
+  the router gives it (they were refused as a foreign address).
+
 ## 1.1.1 (2026-12-11)
 
 ### Changed

@@ -41,6 +41,7 @@
     background: var(--surface-1); border: 1px solid var(--border); border-radius: 12px;
     padding: 10px 14px; min-width: 0;
   }
+  .label .unit { margin-left: .5em; text-transform: none; letter-spacing: 0; }
   .label { font-size: 13px; color: var(--text-muted); text-transform: uppercase; letter-spacing: .06em; }
   .value { font-weight: 700; line-height: 1.05; white-space: nowrap; }
   .value small { font-size: .38em; font-weight: 500; color: var(--text-secondary); margin-left: .2em; }
@@ -50,8 +51,8 @@
   /* the intense interval going on (HIIT), under the ride time */
   .intense { margin-top: 4px; font-weight: 700; --fs: clamp(18px, 3.6vw, 36px); font-size: var(--fs); color: var(--z6); white-space: nowrap; }
   /* No number wider than its tile, at any screen width: --fit is the most its widest text allows,
-     in cqi (1% of the tile's width). 1:23:45 is 4.3em wide, 59:59 3.2em, 9:59 2.5em, 999 W 2.6em, 1234 W 3.24em,
-     105 rpm 2.9em, 172 bpm 3.0em, HARD 59:59 5.1em, HARD 9:59 4.5em. */
+     in cqi (1% of the tile's width). 1:23:45 is 4.3em wide, 59:59 3.2em, 9:59 2.5em, 999 2.1em, 1234 2.8em,
+     HARD 59:59 5.1em, HARD 9:59 4.5em. The units (W, rpm, bpm) are beside the names, not the numbers. */
   .tiles > .tile:not(.lr) { container-type: inline-size; }
   /* The top row grows with the screen, in width and height alike (a tablet has room for numbers
      2-3 times a phone's), up to what fits its tile (--fit). */
@@ -60,14 +61,17 @@
     .tiles .mid { --fs: clamp(28px, min(14vw, 18vh), 240px); }
     .tiles .intense { --fs: clamp(18px, min(7vw, 9vh), 120px); }
   }
-  .tiles > .tile:not(.lr) :is(.value, .intense) { font-size: min(var(--fs), var(--fit, 32cqi)); }
-  .tiles #time[data-len="4"] { --fit: 38cqi; }
-  .tiles #time[data-len="5"] { --fit: 30cqi; }
-  .tiles #time[data-len="7"] { --fit: 22cqi; }
-  .tiles #time[data-len="8"] { --fit: 19cqi; }
-  .tiles #power { --fit: 36cqi; }
-  .tiles #power[data-len="4"] { --fit: 29cqi; }
-  .tiles #cad { --fit: 33cqi; }
+  /* Browsers without container units (older tablets) get the same from fitNumbers() in the script. */
+  @supports (width: 1cqi) {
+    .tiles > .tile:not(.lr) :is(.value, .intense) { font-size: calc(min(var(--fs), var(--fit, 32cqi)) * var(--scale, 1)); }
+  }
+  .tiles #time[data-len="4"] { --fit: 39cqi; }
+  .tiles #time[data-len="5"] { --fit: 31cqi; }
+  .tiles #time[data-len="7"] { --fit: 23cqi; }
+  .tiles #time[data-len="8"] { --fit: 19.5cqi; }
+  .tiles #power, .tiles #cad, .tiles #hr { --fit: 46cqi; }
+  .tiles #power[data-len="4"] { --fit: 35cqi; }
+  .tiles > .tile:not(.lr) .value small { display: none; }
   .tiles .intense { --fit: 18cqi; }
   .tiles .intense[data-len="4"] { --fit: 21cqi; }
   .intense small { font-size: .5em; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; margin-right: .4em; vertical-align: .2em; }
@@ -75,7 +79,6 @@
   .lr { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 14px; }
   .lr .side { min-width: 0; }
   .lr .side.right { text-align: right; }
-  .key { display: inline-block; width: 12px; height: 12px; border-radius: 3px; vertical-align: -1px; margin-right: 6px; }
   .balance { position: relative; height: 18px; border-radius: 9px; overflow: hidden; display: flex; gap: 2px; background: var(--surface-1); }
   .balance .bl { background: var(--series-left);  transition: flex-basis .4s; }
   .balance .br { background: var(--series-right); transition: flex-basis .4s; }
@@ -95,8 +98,8 @@
   /* With the dial, the balance tile moves into the top row: dial on top, L and R below it.
      The dial says it all, so its tile is narrow and the left and right watts under it are small,
      each beside its colour key: the other tiles keep the room for their numbers. */
-  .tiles.has-bal { grid-template-columns: 1fr 1.4fr 1fr .75fr; }
-  .tiles.has-bal.has-hr { grid-template-columns: 1fr 1.4fr 1fr 1fr .75fr; }
+  .tiles.has-bal { grid-template-columns: 1fr 1.4fr 1fr .95fr; }
+  .tiles.has-bal.has-hr { grid-template-columns: 1fr 1.4fr 1fr 1fr .95fr; }
   .tiles .lr { grid-template-columns: 1fr 1fr; grid-template-areas: "mid mid" "l r"; gap: 4px 6px; align-items: end; padding: 10px; }
   .tiles .lr > :first-child { grid-area: l; }
   .tiles .lr > .balmid { grid-area: mid; }
@@ -104,9 +107,9 @@
   .tiles .lr .side { display: flex; align-items: center; }
   .tiles .lr .side.right { flex-direction: row-reverse; }
   .tiles .lr .side .label { font-size: 0; letter-spacing: 0; }        /* just the colour key */
-  .tiles .lr .mid { --fs: 20px; }
+  .tiles .lr .mid { --fs: clamp(14px, 1.6vw, 20px); }
   .tiles .lr .mid small { font-size: .6em; }
-  .tiles .lr .dial { max-width: 150px; }
+  .tiles .lr .dial { max-width: 190px; }
   .tiles .lr .baltext { margin-top: 0; font-size: 13px; }
 
   .btn.lap { color: var(--text-primary); font-weight: 600; border-color: var(--text-muted); min-width: 64px; justify-content: center; }
@@ -129,27 +132,12 @@
   .stats b { color: var(--text-primary); font-weight: 600; }
 
   .chart { flex: 1; min-height: 220px; position: relative; padding: 10px 6px 6px 6px; display: flex; flex-direction: column; }
-  .legend { display: flex; gap: 16px; font-size: 13px; color: var(--text-secondary); padding: 0 8px 6px; flex-wrap: wrap; }
-  .legend .key { width: 14px; height: 3px; border-radius: 2px; vertical-align: 3px; }
-  .legend .grow { flex: 1; }
   .legend .seg button { font-size: 13px; padding: 4px 10px; min-height: 30px; }
-  .legend > button { font: inherit; color: inherit; background: none; border: 1px solid var(--border); border-radius: 999px; padding: 2px 10px; cursor: pointer; }
-  .legend > button[aria-pressed="false"] { opacity: .45; text-decoration: line-through; }
-  .legend > button[aria-pressed="false"] .key { background: var(--text-muted) !important; }
-  .legend > span { padding: 3px 0; }
   .plot { position: relative; flex: 1; min-height: 0; }
-  canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; }
-  .tip {
-    position: absolute; pointer-events: none; display: none; z-index: 2;
-    background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px;
-    padding: 8px 10px; font-size: 13px; color: var(--text-primary); white-space: nowrap;
-    box-shadow: 0 4px 14px rgba(0,0,0,.25);
-  }
-  .tip .row { display: flex; justify-content: space-between; gap: 14px; }
-  .tip .row span:first-child { color: var(--text-secondary); }
 
-  /* Too narrow for another column in the top row, or two columns as above: the dial keeps a row of its own under it. */
-  @media (max-width: 1100px), (orientation: portrait), (min-width: 641px) and (pointer: coarse) {
+  /* Too narrow for another column in the top row, or two columns as below: the dial keeps a row of its own under it.
+     A tablet held sideways (a touch screen) keeps time, power, cadence, heart rate and the dial on one row. */
+  @media (max-width: 1100px) and (not (pointer: coarse)), (max-width: 640px), (orientation: portrait) {
     .tiles.has-bal { grid-template-columns: 1fr 1.4fr 1fr; }
     .tiles.has-bal.has-hr { grid-template-columns: 1fr 1.4fr 1fr 1fr; }
     .tiles .lr { grid-column: 1 / -1; grid-template-columns: auto 1fr auto; grid-template-areas: "l mid r"; align-items: center; gap: 14px; padding: 10px 14px; }
@@ -162,16 +150,22 @@
   }
   /* A tablet held upright: the top row in two columns, so each number has twice the width.
      Without heart rate, power takes a row of its own above time and cadence. */
-  /* A tablet held sideways (a touch screen, so not a desktop browser) does the same: a 2 x 2 top
-     row instead of four narrow tiles, about twice the size. Its height is then what limits the
-     numbers, so they are sized by the height and the graph gets what is left (at least 220 px). */
-  @media (min-width: 641px) and (orientation: portrait), (min-width: 641px) and (pointer: coarse) {
+  @media (min-width: 641px) and (orientation: portrait) {
     .tiles, .tiles.has-hr, .tiles.has-bal, .tiles.has-bal.has-hr { grid-template-columns: 1fr 1fr; }
     .tiles:not(.has-hr) .power { grid-column: 1 / -1; order: -1; }
   }
+  /* A tablet held sideways: one row, where the width is what limits the numbers. Each tile is as
+     wide as its number needs (time the most), sized up to what the row's height allows. */
   @media (min-width: 641px) and (orientation: landscape) and (pointer: coarse) {
-    .tiles .big, .tiles .mid { --fs: clamp(56px, 16vh, 320px); }
-    .tiles .intense { --fs: clamp(18px, 7vh, 120px); }
+    .tiles { grid-template-columns: 1.4fr 1.25fr 1fr; }
+    .tiles.has-hr { grid-template-columns: 1.4fr 1.25fr 1fr 1fr; }
+    .tiles.has-bal { grid-template-columns: 1.4fr 1.25fr 1fr 190px; }
+    .tiles.has-bal.has-hr { grid-template-columns: 1.4fr 1.25fr 1fr 1fr 190px; }
+    .tiles .lr .dial { max-width: 140px; }      /* the size it had, which is right */
+    /* Three quarters of what fits is big enough on a tablet, and leaves the graph more room. */
+    .tiles { --scale: .75; }
+    .tiles .big, .tiles .mid { --fs: clamp(56px, 20vh, 240px); }
+    .tiles .intense { --fs: clamp(18px, 6vh, 100px); }
   }
   @media (max-width: 640px) {
     .tiles { grid-template-columns: 1fr 1fr; }
@@ -201,15 +195,15 @@
       <div class="intense" id="intense" title="How long this intense interval has lasted" hidden><small>Hard</small><span id="intenseT"></span></div>
     </div>
     <div class="tile power">
-      <div class="label">Power<span class="zone" id="zone"></span></div>
+      <div class="label">Power<span class="unit">W</span><span class="zone" id="zone"></span></div>
       <div class="value big" id="power">—<small>W</small></div>
     </div>
     <div class="tile">
-      <div class="label">Cadence</div>
+      <div class="label">Cadence<span class="unit">rpm</span></div>
       <div class="value mid" id="cad">—<small>rpm</small></div>
     </div>
     <div class="tile hr">
-      <div class="label">Heart rate</div>
+      <div class="label">Heart rate<span class="unit">bpm</span></div>
       <div class="value mid" id="hr">—<small>bpm</small></div>
     </div>
   </section>
@@ -339,9 +333,7 @@
 
   // ---------- formatting
   const num = (v, unit) => `${v == null ? "—" : Math.round(v)}<small>${unit}</small>`;
-  const css = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
   // Average of the values that are there (null = no value), or null if none are.
-  const mean = xs => { const v = xs.filter(x => x != null); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; };
 
   // ---------- power zones (ZONES in common.js)
   const zoneOf = (p, ftp) => ftp && p != null ? ZONES.find(z => p <= z[2] * ftp) : null;
@@ -400,13 +392,28 @@
       `<span>Avg cad <b>${st.avg_c ?? "—"} rpm</b></span>` +
       (st.avg_hr != null ? `<span>Avg HR <b>${st.avg_hr} bpm</b></span><span>Max HR <b>${st.max_hr} bpm</b></span>` : "") +
       `<span>Work <b>${st.kj ?? "—"} kJ</b></span>` +
-      `<span title="Estimated food energy burned, assuming ${st.efficiency || 24}% efficiency (set it on the Rides page).">Burned <b>≈ ${kcal(st.kj, st.efficiency) ?? "—"} kcal</b></span>` +
+      `<span title="Estimated food energy burned, assuming ${st.efficiency || 24}% efficiency (set it under Options on the Rides page).">Burned <b>≈ ${kcal(st.kj, st.efficiency) ?? "—"} kcal</b></span>` +
       (ftp ? `<span>IF <b>${st.if != null ? st.if.toFixed(2) : "—"}</b></span><span>TSS <b>${st.tss ?? "—"}</b></span>` : "");
     renderLaps(st);
     renderZones($("zonebar"), ftp ? st.zones : null);
     $("showH").hidden = !$("tiles").classList.contains("has-hr");
 
     renderStatus();
+    fitNumbers();
+  }
+
+  // The top row's numbers as big as their tiles allow. CSS does this with container units
+  // (--fit, in % of the tile's width); browsers without them (older tablets) get it done here.
+  const hasCq = !!(window.CSS && CSS.supports && CSS.supports("width: 1cqi"));
+  function fitNumbers() {
+    if (hasCq) return;
+    for (const el of document.querySelectorAll("#tiles > .tile:not(.lr) .value, #tiles > .tile:not(.lr) .intense")) {
+      el.style.fontSize = "";
+      const tile = el.closest(".tile"), cs = getComputedStyle(el), ts = getComputedStyle(tile);
+      const w = tile.clientWidth - parseFloat(ts.paddingLeft) - parseFloat(ts.paddingRight);
+      const fit = parseFloat(cs.getPropertyValue("--fit")) || 32, scale = parseFloat(cs.getPropertyValue("--scale")) || 1;
+      el.style.fontSize = Math.min(parseFloat(cs.fontSize), fit * w / 100) * scale + "px";
+    }
   }
 
   // ---------- time in zones
@@ -476,8 +483,7 @@
   setInterval(renderStatus, 1000);
 
   // ---------- chart
-  const cv = $("cv"), ctx = cv.getContext("2d"), plot = $("plot"), tip = $("tip");
-  const PAD = { l: 44, r: 54, t: 8, b: 24 };
+  const cv = $("cv"), tip = $("tip");
 
   function visible() {
     if (!history.length) return [];
@@ -488,195 +494,16 @@
     return history.slice(i);
   }
 
-  // Average neighbouring samples so a long ride draws about one point per pixel.
-  // Returns [points, k] where k = seconds per point (for finding pauses).
-  function thin(data, maxPts) {
-    if (data.length <= maxPts) return [data, 1];
-    const k = Math.ceil(data.length / maxPts), out = [];
-    for (let i = 0; i < data.length; i += k) {
-      const chunk = data.slice(i, i + k), o = { t: chunk[0].t, lap: chunk[chunk.length - 1].lap };
-      for (const key of ["p", "l", "r", "c", "h"]) o[key] = mean(chunk.map(d => d[key]));
-      out.push(o);
-    }
-    return [out, k];
-  }
-
-  function niceStep(max) {
-    const raw = max / 5, mag = Math.pow(10, Math.floor(Math.log10(raw)));
-    for (const m of [1, 2, 2.5, 5, 10]) if (m * mag >= raw) return m * mag;
-    return 10 * mag;
-  }
-
   function render() {
     renderNumbers();
-    const dpr = window.devicePixelRatio || 1;
-    const W = plot.clientWidth, H = plot.clientHeight;
-    if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) {
-      cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
-    }
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.clearRect(0, 0, W, H);
-
     const data = visible();
-    const pw = W - PAD.l - PAD.r, ph = H - PAD.t - PAD.b;
     const tEnd = data.length ? data[data.length - 1].t : 0;
     const span = windowS || Math.max(60, tEnd - (data[0] ? data[0].t : 0));
     // Fill from the left until the ride is longer than the window, then scroll.
     const t0 = windowS ? Math.max(0, tEnd - windowS) : (data[0] ? data[0].t : 0);
-    // The scales fit the lines shown in this window: power from 0 up to the highest
-    // shown value (total, or a pedal line if it is higher), heart rate from its lowest
-    // to its highest value in the window.
-    let maxP = 0, minH = Infinity, maxH = 0;
-    for (const d of data) {
-      if (d.p > maxP) maxP = d.p;
-      if (showL && d.l > maxP) maxP = d.l;
-      if (showR && d.r > maxP) maxP = d.r;
-      if (d.h != null) { if (d.h > maxH) maxH = d.h; if (d.h < minH) minH = d.h; }
-    }
-    maxP = Math.max(maxP, 50);                   // nothing shown yet: still a sensible scale
-    const step = niceStep(maxP * 1.08);
-    const yMax = Math.ceil(maxP * 1.08 / step) * step;
-    cv.dataset.yMax = yMax;                      // read by the browser tests
-    const x = t => PAD.l + (t - t0) / span * pw;
-    const y = p => PAD.t + ph - (p / yMax) * ph;
-    // Heart rate gets its own scale (no axis, the line is labelled): 10 bpm of room
-    // on each side, rounded to 10, and at least 40 bpm from bottom to top.
-    let hMin = Math.floor((minH - 10) / 10) * 10, hMax = Math.ceil((maxH + 10) / 10) * 10;
-    if (hMax - hMin < 40) { const mid = (hMin + hMax) / 2; hMin = mid - 20; hMax = mid + 20; }
-    const yh = h => PAD.t + ph - ((h - hMin) / (hMax - hMin)) * ph;
-
-    // power zone bands (faint), with Z labels on the left inside the plot
-    const ftp = latest && latest.stats ? latest.stats.ftp : null;
-    if (ftp) {
-      ctx.save();
-      ctx.font = "11px system-ui, sans-serif"; ctx.textAlign = "left"; ctx.textBaseline = "middle";
-      let lo = 0;
-      for (const [n, , hi] of ZONES) {
-        const top = Math.min(hi * ftp, yMax);
-        if (lo >= yMax) break;
-        const y0 = y(lo), y1 = y(top);
-        ctx.globalAlpha = .09; ctx.fillStyle = css(`--z${n}`);
-        ctx.fillRect(PAD.l, y1, pw, y0 - y1);
-        if (y0 - y1 > 14) {
-          ctx.globalAlpha = .8; ctx.fillStyle = css("--text-muted");
-          ctx.fillText(`Z${n}`, PAD.l + 4, (y0 + y1) / 2);
-        }
-        lo = top;
-      }
-      ctx.restore();
-    }
-
-    // grid + y labels
-    ctx.font = "12px system-ui, sans-serif";
-    ctx.fillStyle = css("--text-muted");
-    ctx.strokeStyle = css("--grid");
-    ctx.lineWidth = 1;
-    ctx.textAlign = "right"; ctx.textBaseline = "middle";
-    for (let v = 0; v <= yMax; v += step) {
-      const yy = Math.round(y(v)) + .5;
-      ctx.beginPath(); ctx.moveTo(PAD.l, yy); ctx.lineTo(PAD.l + pw, yy); ctx.stroke();
-      ctx.fillText(v, PAD.l - 8, yy);
-    }
-    // x labels (elapsed time)
-    ctx.textAlign = "center"; ctx.textBaseline = "top";
-    // Round time steps: about 4-8 labels, at 15 s, 1 min, ..., 1 h, 2 h.
-    const xStep = [15, 30, 60, 120, 300, 600, 900, 1800, 3600, 7200].find(st => span / st <= 8) || 7200;
-    for (let t = Math.ceil(Math.max(0, t0) / xStep) * xStep; t <= tEnd; t += xStep) {
-      ctx.fillText(fmtTime(t), x(t), PAD.t + ph + 6);
-    }
-
-    if (data.length < 2) {
-      ctx.textAlign = "center"; ctx.textBaseline = "middle";
-      ctx.fillStyle = css("--text-muted"); ctx.font = "15px system-ui, sans-serif";
-      ctx.fillText("Start pedalling — the graph fills in as you ride", PAD.l + pw / 2, PAD.t + ph / 2);
-      tip.style.display = "none";
-      return;
-    }
-
-    // lap starts: dashed vertical line with the lap number
-    ctx.save();
-    ctx.setLineDash([4, 4]); ctx.strokeStyle = css("--text-muted"); ctx.lineWidth = 1;
-    ctx.fillStyle = css("--text-secondary"); ctx.font = "11px system-ui, sans-serif";
-    ctx.textAlign = "left"; ctx.textBaseline = "top";
-    for (let i = 1; i < data.length; i++) {
-      if (data[i].lap != null && data[i - 1].lap != null && data[i].lap !== data[i - 1].lap) {
-        const xx = Math.round(x(data[i].t)) + .5;
-        ctx.beginPath(); ctx.moveTo(xx, PAD.t); ctx.lineTo(xx, PAD.t + ph); ctx.stroke();
-        ctx.fillText(`Lap ${data[i].lap}`, xx + 4, PAD.t + 2);
-      }
-    }
-    ctx.restore();
-
-    // series, drawn back-to-front: left, right, then total on top
-    const hasHr = maxH > 0;
-    const series = [
-      { k: "h", color: css("--series-hr"),    name: "HR",    on: showH && hasHr, y: yh, unit: " bpm" },
-      { k: "l", color: css("--series-left"),  name: "Left",  on: showL, y },
-      { k: "r", color: css("--series-right"), name: "Right", on: showR, y },
-      { k: "p", color: css("--series-total"), name: "Total", on: true,  y },
-    ].filter(s => s.on);
-    const [pts, k] = thin(data, Math.max(100, Math.round(pw * 1.5)));
-    ctx.save();
-    ctx.beginPath(); ctx.rect(PAD.l, PAD.t - 2, pw, ph + 4); ctx.clip();
-    ctx.lineJoin = "round"; ctx.lineCap = "round";
-    for (const s of series) {
-      ctx.strokeStyle = s.color; ctx.lineWidth = s.k === "h" ? 1.5 : 2;
-      ctx.beginPath();
-      let pen = false, prevT = null;
-      for (const d of pts) {
-        const v = d[s.k];
-        // break the line across gaps (pauses) and missing balance values
-        if (v == null || (prevT != null && d.t - prevT > 2.5 * k)) { pen = false; }
-        if (v != null) { pen ? ctx.lineTo(x(d.t), s.y(v)) : ctx.moveTo(x(d.t), s.y(v)); pen = true; }
-        prevT = d.t;
-      }
-      ctx.stroke();
-    }
-    ctx.restore();
-
-    // direct labels at the right end of each line (text ink, coloured key), de-collided
-    const last = data[data.length - 1];
-    const labels = series.filter(s => last[s.k] != null)
-      .map(s => ({ ...s, v: last[s.k], yy: s.y(last[s.k]) }))
-      .sort((a, b) => a.yy - b.yy);
-    for (let i = 1; i < labels.length; i++)
-      if (labels[i].yy - labels[i - 1].yy < 15) labels[i].yy = labels[i - 1].yy + 15;
-    ctx.textAlign = "left"; ctx.textBaseline = "middle"; ctx.font = "600 12px system-ui, sans-serif";
-    for (const lb of labels) {
-      ctx.fillStyle = lb.color;
-      ctx.fillRect(PAD.l + pw + 6, lb.yy - 1.5, 8, 3);
-      ctx.fillStyle = css("--text-primary");
-      ctx.fillText(Math.round(lb.v) + (lb.k === "h" ? "♥" : ""), PAD.l + pw + 18, lb.yy);
-    }
-
-    // hover / touch crosshair + tooltip
-    if (hoverX != null && hoverX >= PAD.l && hoverX <= PAD.l + pw) {
-      const tHover = t0 + (hoverX - PAD.l) / pw * span;
-      let best = data[0];
-      for (const d of data) if (Math.abs(d.t - tHover) < Math.abs(best.t - tHover)) best = d;
-      const xx = Math.round(x(best.t)) + .5;
-      ctx.strokeStyle = css("--text-muted"); ctx.lineWidth = 1;
-      ctx.beginPath(); ctx.moveTo(xx, PAD.t); ctx.lineTo(xx, PAD.t + ph); ctx.stroke();
-      for (const s of series) {
-        if (best[s.k] == null) continue;
-        ctx.beginPath(); ctx.arc(xx, s.y(best[s.k]), 4, 0, Math.PI * 2);
-        ctx.fillStyle = s.color; ctx.fill();
-        ctx.lineWidth = 2; ctx.strokeStyle = css("--surface-1"); ctx.stroke();
-      }
-      const row = (k, v) => `<div class="row"><span>${k}</span><b>${v}</b></div>`;
-      tip.innerHTML = `<div style="margin-bottom:4px;color:var(--text-muted)">${fmtTime(best.t)}</div>` +
-        row("Total", `${best.p} W`) +
-        row("Left", best.l == null ? "—" : `${best.l} W`) +
-        row("Right", best.r == null ? "—" : `${best.r} W`) +
-        row("Cadence", best.c == null ? "—" : `${best.c} rpm`) +
-        (best.h != null ? row("Heart rate", `${best.h} bpm`) : "");
-      tip.style.display = "block";
-      const tw = tip.offsetWidth;
-      tip.style.left = (xx + 12 + tw > W ? xx - 12 - tw : xx + 12) + "px";
-      tip.style.top = PAD.t + "px";
-    } else {
-      tip.style.display = "none";
-    }
+    drawPowerChart(cv, tip, data, { t0, span, showL, showR, showH, hoverX,
+      ftp: latest && latest.stats ? latest.stats.ftp : null,
+      empty: "Start pedalling — the graph fills in as you ride" });
   }
 
   const setHover = e => { const r = cv.getBoundingClientRect(); hoverX = e.clientX - r.left; render(); };
@@ -729,6 +556,16 @@
 
   render();
   connect();
+  // Tell the Pi what screen this is (it goes in its log): a help when the layout looks wrong.
+  try {
+    const mq = q => matchMedia(q).matches;
+    const layout = mq("(max-width: 640px)") ? "phone" : mq("(orientation: portrait)") ? "upright"
+      : mq("(pointer: coarse)") ? "sideways-touch" : "wide";
+    const q = new URLSearchParams({ w: innerWidth, h: innerHeight, dpr: devicePixelRatio,
+      pointer: mq("(pointer: coarse)") ? "touch" : mq("(pointer: fine)") ? "mouse" : "no pointer",
+      layout, cq: hasCq ? "yes" : "no" });
+    fetch("/api/screen?" + q).catch(() => {});
+  } catch (e) {}
   setInterval(sendClock, 10 * 60 * 1000);   // in case the Pi's clock changes later
 
   // Keep the screen awake while the page is open. The Wake Lock API is only there on https (or
